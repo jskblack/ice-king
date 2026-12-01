@@ -1,0 +1,29 @@
+{
+  "rules": {
+    "scores": {
+      ".read": true,
+      "$level": {
+        ".indexOn": ["day"],
+        ".validate": "$level.matches(/^[0-2]$/)",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && newData.exists()",
+          ".validate": "newData.hasChildren(['nick', 'score', 'day', 'ts']) && (!data.exists() || data.child('day').val() < newData.child('day').val() || data.child('score').val() < newData.child('score').val()) && root.child('sessions/' + $uid + '/level').val() === $level && now - root.child('sessions/' + $uid + '/start').val() >= 20000",
+          "nick": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 8" },
+          "score": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100 && newData.val() % 1 === 0" },
+          "day": { ".validate": "newData.isNumber() && newData.val() * 86400000 <= now + 28800000 && (newData.val() + 1) * 86400000 > now + 28800000" },
+          "ts": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "sessions": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['level', 'start'])",
+        "level": { ".validate": "newData.isString() && newData.val().matches(/^[0-2]$/)" },
+        "start": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#9fdccb">
+<title>永和剉冰王</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 熱鬧、親切的古早冰店；短句、大字，三秒看懂
+   IDEA: 冰店牆上的紅色價目板 + 老式手搖刨冰機
+   PICTURE: 3D 刨冰機、藍邊古早碗、慢慢長高的冰山——整個畫面就是遊戲
+   COLOUR/TYPE: 薄荷綠磁磚牆、冰白、價目板紅；Noto Sans TC 900 / 500
+   LAYOUT: 全螢幕畫布，HUD 浮在上下緣，選單與結算是置中的價目板卡片 */
+:root{--mint:#9fdccb;--tile:#b9e8da;--red:#d93a28;--ink:#1d3a34;--paper:#fffbef;--muted:#5d7a73}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--mint);color:var(--ink);
+  font:16px/1.5 "Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+  -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;inset:0;background-color:var(--mint);
+  background-image:linear-gradient(var(--tile) 2px,transparent 2px),linear-gradient(90deg,var(--tile) 2px,transparent 2px);
+  background-size:38px 38px}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:absolute;pointer-events:none;z-index:2}
+#top{top:max(10px,env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.pill{background:var(--paper);border:2.5px solid var(--ink);border-radius:999px;padding:4px 14px;font-weight:700;font-size:15px;white-space:nowrap;box-shadow:0 3px 0 var(--ink)}
+#timer{font-size:28px;font-weight:900;min-width:64px;text-align:center;padding:0 14px}
+#stats{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#stats .pill{font-size:13px;padding:2px 10px}
+#meter{left:14px;top:50%;transform:translateY(-50%);width:22px;height:38vh;background:var(--paper);border:2.5px solid var(--ink);border-radius:12px;overflow:hidden}
+#fill{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(#bfe6fa,#5fb4de);border-top:3px solid #fff}
+#goal{position:absolute;left:-2px;right:-2px;bottom:80%;border-top:3px dashed var(--red)}
+#meterLbl{left:8px;top:calc(50% + 19vh + 8px);font-size:12px;font-weight:700;background:var(--paper);border-radius:6px;padding:0 6px}
+#hint{left:12px;right:12px;bottom:max(16px,env(safe-area-inset-bottom));text-align:center;font-weight:700;font-size:16px}
+#hint span{background:rgba(255,251,239,.92);border-radius:12px;padding:6px 14px;display:inline-block}
+#done{position:absolute;z-index:3;left:50%;transform:translateX(-50%);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 52px)}
+#banner{left:0;right:0;top:30%;text-align:center;font-size:clamp(44px,12vw,88px);font-weight:900;color:var(--red);
+  -webkit-text-stroke:7px var(--paper);paint-order:stroke fill;line-height:1.05;text-wrap:balance}
+.layer{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.card{width:min(440px,100%);background:var(--paper);border:3px solid var(--ink);border-radius:20px;box-shadow:0 6px 0 var(--ink);padding:22px 20px;margin:auto}
+.sign{background:var(--red);color:#fff;border-radius:12px;text-align:center;padding:10px 8px 12px;margin:-6px -4px 14px}
+.sign h1{margin:0;font-size:clamp(40px,11vw,52px);font-weight:900;line-height:1.05;letter-spacing:.06em}
+.sign p{margin:4px 0 0;font-size:15px;font-weight:500;opacity:.95}
+.how{margin:0 0 14px;padding:0;list-style:none;display:grid;gap:4px;font-size:15px}
+.how li{display:flex;gap:8px}.how b{color:var(--red);flex:none}
+.lv{display:grid;gap:10px}
+button{font:inherit;color:inherit;cursor:pointer}
+.lvbtn{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:center;text-align:left;width:100%;min-height:64px;
+  background:#fff;border:2.5px solid var(--ink);border-radius:14px;padding:10px 14px;box-shadow:0 3px 0 var(--ink)}
+.lvbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.lvbtn:focus-visible,.btn:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.sw{grid-row:span 2;width:34px;height:34px;border-radius:50%;border:2.5px solid var(--ink);background:var(--c)}
+.lvbtn strong{font-size:19px;font-weight:900}
+.lvbtn small{grid-column:2;font-size:13px;color:var(--muted);line-height:1.35}
+.tag{grid-row:1;grid-column:3;font-size:13px;font-weight:700;border-radius:999px;padding:1px 10px;background:var(--mint)}
+.foot{margin:14px 0 0;text-align:center;font-size:13px;color:var(--muted)}
+.btn{min-height:48px;border:2.5px solid var(--ink);border-radius:14px;background:#fff;font-weight:900;font-size:17px;padding:8px 18px;box-shadow:0 3px 0 var(--ink)}
+.btn.main{background:var(--red);color:#fff}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+#done.btn{background:var(--red);color:#fff;pointer-events:auto}
+.stars{text-align:center;font-size:34px;letter-spacing:6px;line-height:1;color:#f2b70c;-webkit-text-stroke:2px var(--ink)}
+.stars i{font-style:normal;color:#e4ded0}
+.total{text-align:center;font-size:52px;font-weight:900;line-height:1;margin:6px 0 2px}
+.total small{font-size:20px;color:var(--muted)}
+.rname{text-align:center;font-weight:700;color:var(--muted);margin:0 0 12px}
+.rows{display:grid;gap:8px;margin:0 0 12px}
+.row{display:grid;grid-template-columns:6.4em 1fr 3.2em;gap:10px;align-items:center;font-size:15px;font-weight:700}
+.bar{height:12px;border-radius:6px;background:#ece6d6;overflow:hidden}
+.bar b{display:block;height:100%;background:var(--red);border-radius:6px}
+.row span:last-child{text-align:right;white-space:nowrap}
+.tip{background:var(--mint);border-radius:12px;padding:10px 12px;font-size:15px;margin:0 0 14px}
+.acts{display:flex;gap:8px}.acts .btn{flex:1 1 0;padding:8px 6px;font-size:16px}
+#result .card{margin:auto auto 0;padding:16px 18px}
+#result .rows{gap:6px}
+#result .tip{padding:8px 12px;margin-bottom:12px}
+#tops{left:12px;right:12px;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 50px);display:flex;gap:8px;justify-content:center}
+#tops .btn{pointer-events:auto;flex:0 1 132px;font-size:15px;padding:6px 8px;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+#tops .dot{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink);background:var(--c);flex:none}
+body.topping #done{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 112px)}
+.btn.wide{width:100%;margin-top:10px}
+.lb{border-top:2px dashed #e4dccb;margin:0 0 12px;padding-top:10px;display:grid;gap:6px}
+.lbmsg{margin:0;font-size:15px;font-weight:700;text-align:center}
+.lbrow{display:flex;gap:8px}.lbrow.center{justify-content:center;flex-wrap:wrap}
+.lbrow input{flex:1;min-width:0;font:inherit;font-size:16px;padding:8px 12px;border:2.5px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink)}
+.lbrow input:focus-visible{outline:3px solid var(--red);outline-offset:1px}
+.link{background:none;border:0;color:var(--red);font-weight:700;text-decoration:underline;padding:6px 8px;min-height:36px;font-size:15px}
+#board{z-index:7;background:rgba(29,58,52,.35)}
+.bhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.bhead h2{margin:0;font-size:28px;font-weight:900}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{flex:1 1 0;min-height:44px;border:2.5px solid var(--ink);border-radius:12px;background:#fff;font-weight:700;font-size:14px;padding:4px}
+.tabs button[aria-pressed=true]{background:var(--red);color:#fff}
+.rank{list-style:none;margin:0;padding:0;display:grid;gap:5px;min-height:120px;align-content:start}
+.rank li{display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 12px;border-radius:10px;background:#fff;font-weight:700}
+.rank li span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank li span:last-child{white-space:nowrap}
+.rank li.me{background:#ffe7a0}
+.rank li b{color:var(--red);font-size:18px}
+.rank li.empty{display:block;text-align:center;color:var(--muted);background:none}
+body.boardmode #board{background:var(--mint);align-items:flex-start}
+body.boardmode #board .card{width:min(1280px,100%)}
+body.boardmode .bhead h2{font-size:clamp(32px,5vw,52px)}
+body.boardmode .bhead h2::before{content:'永和剉冰王．'}
+.bgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.bgrid h3{margin:0 0 8px;font-size:24px;font-weight:900;color:var(--red)}
+body.boardmode .rank li{font-size:20px;padding:9px 14px}
+@media(max-width:760px){.bgrid{grid-template-columns:1fr}}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.lvbtn:active,.btn:active{transform:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+
+  <div class="hud" id="top" hidden>
+    <div class="pill" id="lvname">煉乳牛奶冰</div>
+    <div class="pill" id="timer">20</div>
+    <div id="stats"><div class="pill" id="spill">灑出 0%</div><div class="pill" id="cov" hidden>淋醬 0%</div></div>
+  </div>
+  <div class="hud" id="meter" hidden><div id="fill"></div><div id="goal"></div></div>
+  <div class="hud" id="meterLbl" hidden>高度</div>
+  <div class="hud" id="banner"></div>
+  <div class="hud" id="hint" hidden><span id="hintTx"></span></div>
+  <div class="hud" id="tops" hidden></div>
+  <button class="btn" id="done" hidden>完成淋醬</button>
+
+  <div class="layer" id="menu">
+    <div class="card">
+      <div class="sign"><h1>永和剉冰王</h1><p>接住刨冰、堆出冰山、淋上醬汁</p></div>
+      <ol class="how">
+        <li><b>1</b>拖曳畫面移動碗，接住落下的剉冰</li>
+        <li><b>2</b>冰山越高越好，但別灑出碗外</li>
+        <li><b>3</b>按住拖曳淋醬，把冰山淋滿</li>
+      </ol>
+      <div class="lv" id="lv"></div>
+      <button class="btn wide" id="boardBtn" hidden>今日排行榜</button>
+      <p class="foot" id="foot">載入中…</p>
+    </div>
+  </div>
+
+  <div class="layer" id="result" hidden style="align-items:flex-end">
+    <div class="card">
+      <div class="stars" id="stars"></div>
+      <div class="total" id="total">0<small> 分</small></div>
+      <p class="rname" id="rname"></p>
+      <div class="rows" id="rows"></div>
+      <p class="tip" id="tip"></p>
+      <div class="lb" id="lb" hidden></div>
+      <div class="acts">
+        <button class="btn main" id="again">再玩一次</button>
+        <button class="btn" id="next">下一種冰</button>
+        <button class="btn" id="back">選單</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="layer" id="board" hidden>
+    <div class="card">
+      <div class="bhead"><h2>今日排行榜</h2><button class="btn" id="bclose">關閉</button></div>
+      <div class="tabs" id="btabs"></div>
+      <ol class="rank" id="blist"></ol>
+      <div class="bgrid" id="bgrid" hidden></div>
+      <p class="foot">每天 00:00 重新計算．每支手機每種冰只留當天最高分</p>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+{
+const $ = id => document.getElementById(id);
+let Q; try { Q = new URLSearchParams(location.search); } catch (e) { Q = new URLSearchParams(); }
+const AUTO = Q.has('auto');
+
+// ---------- 關卡設定：三種冰 = 三種難度 ----------
+const LEVELS = [
+  { name:'煉乳牛奶冰', tag:'簡單', desc:'大碗、刨冰機慢慢晃，適合第一次玩。',
+    R:1.55, slope:1.0, vol:2.3, target:1.1, amp:0.55, speed:0.55, jerk:0,
+    syrup:'煉乳', sc:'#e8c46e', melt:0.08, iceTime:20, syrupTime:12 },
+  { name:'芒果冰', tag:'普通', desc:'中碗、刨冰機晃得比較遠。最後加芒果，盤子動太快芒果會被甩出去！',
+    R:1.3, slope:1.25, vol:2.1, target:1.3, amp:0.95, speed:0.8, jerk:0,
+    syrup:'芒果醬', sc:'#f4a11b', melt:0.18, iceTime:20, syrupTime:12, top:'mango', topTime:10 },
+  { name:'黑糖剉冰', tag:'困難', desc:'小碗、刨冰機晃得又遠又急。黑糖蜜會融冰；最後撒配料，還有隱藏評分！',
+    R:1.08, slope:1.6, vol:2.3, target:1.6, amp:1.35, speed:1.2, jerk:1.4,
+    syrup:'黑糖蜜', sc:'#8a4a14', melt:0.4, iceTime:20, syrupTime:12, top:'boba', topTime:12 },
+];
+const flakeUni = { scale:{ value:400 } };
+let resView = false;
+const N = 60, WALL = 0.28, FLOOR = 0.1, RIM_W = 0.12, THR = 0.3;
+const RIM_TOP = FLOOR + WALL + 0.05;
+const ICE_RATE = 150, SYRUP_RATE = 120;
+
+// ---------- 場景 ----------
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  const f = Math.min(1.82, Math.max(1, 0.85 / camera.aspect));
+  camera.position.set(0, 6.9 * f, 7.0 * f);
+  camera.lookAt(0, 1.3, 0.2);
+  camera.updateProjectionMatrix();
+  // 結算畫面：把畫面往上推並放大一點，讓碗露在結算卡片上方
+  if (resView) camera.setViewOffset(w, h, w * 0.1, h * 0.3, w * 0.8, h * 0.8); else camera.clearViewOffset();
+  flakeUni.scale.value = h * renderer.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+}
+addEventListener('resize', resize); resize();
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8fb8ae, 0.95));
+const sun = new THREE.DirectionalLight(0xffffff, 2.1); sun.position.set(4, 6, 2); scene.add(sun);
+const fill = new THREE.DirectionalLight(0xe6f2ff, 1.0); fill.position.set(-5, 3, 5); scene.add(fill);
+
+const table = new THREE.Mesh(new THREE.BoxGeometry(14, 0.3, 9), new THREE.MeshStandardMaterial({ color:0xf1d7a2, roughness:0.75 }));
+table.position.set(0, -0.15, 0.5); scene.add(table);
+const trim = new THREE.Mesh(new THREE.BoxGeometry(14, 0.12, 0.12), new THREE.MeshStandardMaterial({ color:0xc8d2d4, metalness:0.6, roughness:0.35 }));
+trim.position.set(0, -0.06, 5.0); scene.add(trim);
+
+function circleTex(soft) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  if (soft) { gr.addColorStop(0, 'rgba(0,0,0,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); }
+  else { gr.addColorStop(0, '#fff'); gr.addColorStop(0.75, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)'); }
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(cv);
+}
+const dotTex = circleTex(false);
+
+// 碗（可整組移動）
+const bowl = new THREE.Group(); scene.add(bowl);
+const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ map:circleTex(true), transparent:true, depthWrite:false }));
+shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.004; bowl.add(shadow);
+let bowlMesh = null, stripe = null, ice = null;
+
+// 刨冰機
+const shaver = new THREE.Group(); scene.add(shaver);
+{
+  const red = new THREE.MeshStandardMaterial({ color:0xd8392b, roughness:0.45, metalness:0.25 });
+  const steel = new THREE.MeshStandardMaterial({ color:0xd5dcde, roughness:0.3, metalness:0.7 });
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.44, 0.55, 28), red); shaver.add(head);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 0.14, 28), steel); cap.position.y = 0.34; shaver.add(cap);
+  const chute = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.24, 20), steel); chute.position.y = -0.38; shaver.add(chute);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 5, 12), red); post.position.y = 2.8; shaver.add(post);
+  const wheel = new THREE.Group(); wheel.position.x = 0.56; wheel.rotation.y = Math.PI / 2; shaver.add(wheel);
+  wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.045, 10, 28), red));
+  for (let k = 0; k < 3; k++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.05, 0.05), steel); s.rotation.z = k * Math.PI / 3; wheel.add(s); }
+  const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.22, 10), steel); knob.rotation.x = Math.PI / 2; knob.position.set(0.3, 0, 0.12); wheel.add(knob);
+  shaver.userData.wheel = wheel;
+}
+const SHAVER_Y = 3.9, ICE_SPAWN_Y = 3.35;
+
+// 醬汁瓶
+const bottle = new THREE.Group(); scene.add(bottle);
+const bottleMat = new THREE.MeshStandardMaterial({ color:0xf3e3bd, roughness:0.3 });
+{
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.75, 24), bottleMat); bottle.add(body);
+  const label = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.245, 0.28, 24), new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.6 })); bottle.add(label);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.32, 24), new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.4 }));
+  cone.rotation.x = Math.PI; cone.position.y = -0.535; bottle.add(cone);
+}
+const BOTTLE_Y = 2.75, SYRUP_SPAWN_Y = 2.0;
+bottle.visible = false;
+
+// 落點提示圈
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.22, 32), new THREE.MeshBasicMaterial({ color:0xd93a28, transparent:true, opacity:0.75 }));
+ring.rotation.x = -Math.PI / 2; ring.position.y = 0.006; scene.add(ring);
+
+// ---------- 粒子（落下的冰 / 醬汁）：大小不一、邊緣不規則的冰片 ----------
+function flakeMaterial(color, irregular) {
+  return new THREE.ShaderMaterial({
+    uniforms:{ color:{ value:new THREE.Color(color) }, scale:flakeUni.scale, irr:{ value:irregular } },
+    vertexShader:`attribute float size; attribute float seed; uniform float scale; varying float vSeed;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * scale / -mv.z; vSeed = seed; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader:`uniform vec3 color; uniform float irr; varying float vSeed;
+      void main(){
+        vec2 p = gl_PointCoord - 0.5; float a = atan(p.y, p.x) + vSeed * 6.2832; float r = length(p);
+        float edge = 0.43 - irr * (0.12 - 0.07 * sin(a * 3.0 + vSeed * 20.0) - 0.05 * sin(a * 5.0 - vSeed * 13.0) - 0.03 * sin(a * 9.0 + vSeed * 7.0));
+        if (r > edge) discard;
+        float light = 0.84 + 0.3 * (-p.y - p.x * 0.4) + irr * 0.08 * sin((p.x - p.y) * 38.0 + vSeed * 50.0);
+        gl_FragColor = vec4(color * light, 1.0);
+        #include <colorspace_fragment>
+      }`
+  });
+}
+const MAXP = 1800;
+const P = { x:new Float32Array(MAXP), y:new Float32Array(MAXP), z:new Float32Array(MAXP), vx:new Float32Array(MAXP), vy:new Float32Array(MAXP), vz:new Float32Array(MAXP),
+  sz:new Float32Array(MAXP), v:new Float32Array(MAXP), on:new Uint8Array(MAXP) };
+const pPos = new Float32Array(MAXP * 3), pSize = new Float32Array(MAXP), pSeed = new Float32Array(MAXP);
+const pGeo = new THREE.BufferGeometry();
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+pGeo.setAttribute('size', new THREE.BufferAttribute(pSize, 1));
+pGeo.setAttribute('seed', new THREE.BufferAttribute(pSeed, 1));
+const pMat = flakeMaterial(0xf4f8ff, 1);
+const points = new THREE.Points(pGeo, pMat); points.frustumCulled = false; scene.add(points);
+let pNext = 0;
+function spawn(x, y, z, vx, vy, vz, sz, v) {
+  for (let n = 0; n < MAXP; n++) {
+    const i = (pNext + n) % MAXP;
+    if (!P.on[i]) { P.on[i] = 1; P.x[i] = x; P.y[i] = y; P.z[i] = z; P.vx[i] = vx; P.vy[i] = vy; P.vz[i] = vz; P.sz[i] = sz; P.v[i] = v;
+      pSize[i] = sz; pSeed[i] = Math.random(); pGeo.attributes.seed.needsUpdate = true; pNext = i + 1; return true; }
+  }
+  return false;
+}
+function clearParticles() { P.on.fill(0); }
+// 冰片大小：多數是細冰，少數是大片，偶爾一整團
+function sampleSize() {
+  const u = Math.random();
+  return u < 0.6 ? 0.05 + Math.random() * 0.04 : u < 0.92 ? 0.09 + Math.random() * 0.06 : 0.16 + Math.random() * 0.1;
+}
+let MEAN_S2 = 0; for (let k = 0; k < 20000; k++) { const z = sampleSize(); MEAN_S2 += z * z / 20000; }
+
+// 灑在桌上的冰 / 醬
+function makeSplats(color, irr) {
+  const M = 700, pos = new Float32Array(M * 3).fill(-50), sz = new Float32Array(M), sd = new Float32Array(M), g = new THREE.BufferGeometry();
+  for (let k = 0; k < M; k++) { sz[k] = irr ? sampleSize() * 0.9 : 0.05 + Math.random() * 0.05; sd[k] = Math.random(); }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('size', new THREE.BufferAttribute(sz, 1));
+  g.setAttribute('seed', new THREE.BufferAttribute(sd, 1));
+  const pts = new THREE.Points(g, flakeMaterial(color, irr));
+  pts.frustumCulled = false; scene.add(pts);
+  return { pos, g, pts, n:0, M,
+    add(x, z) { const i = (this.n++ % this.M) * 3; pos[i] = x + (Math.random() - .5) * .12; pos[i + 1] = 0.02 + Math.random() * 0.03; pos[i + 2] = z + (Math.random() - .5) * .12; g.attributes.position.needsUpdate = true; },
+    clear() { pos.fill(-50); this.n = 0; g.attributes.position.needsUpdate = true; } };
+}
+const iceSplat = makeSplats(0xf4f8ff, 1), syrupSplat = makeSplats(0xe8c46e, 0);
+
+// ---------- 配料：芒果塊 / 珍珠・粉圓・彩色湯圓（有慣性、會被甩出去） ----------
+const TOPS = {
+  mango:[{ key:'mango', label:'加芒果', colors:['#ff9f0a', '#ffb81f', '#f78c00'], shape:'box', n:[3, 4], size:[0.15, 0.27], mu:1.9, muk:0.9 }],
+  boba:[
+    { key:'pearl', label:'黑糖珍珠', colors:['#2b1608'], shape:'ball', n:[5, 7], size:[0.065, 0.08], mu:1.8, muk:1.2 },
+    { key:'fen', label:'白粉圓', colors:['#f1ece2'], shape:'ball', n:[6, 9], size:[0.04, 0.05], mu:1.8, muk:1.2 },
+    { key:'yuan', label:'彩色湯圓', colors:['#f48fb1', '#9ccc65', '#ffd54f'], shape:'ball', n:[4, 6], size:[0.06, 0.075], mu:1.8, muk:1.2 },
+  ],
+};
+const INERTIA = 0.25;          // 盤子加速度對配料的影響（遊戲手感係數）
+const boxGeo = new THREE.BoxGeometry(1, 1, 1), ballGeo = new THREE.SphereGeometry(1, 16, 12);
+const topMats = {};
+function topMat(c) {
+  if (!topMats[c]) topMats[c] = new THREE.MeshStandardMaterial(c === '#f1ece2'
+    ? { color:c, roughness:0.15, transparent:true, opacity:0.82, emissive:0x22201c }
+    : { color:c, roughness:c === '#2b1608' ? 0.18 : 0.42, emissive:c.startsWith('#f') ? 0x2a1800 : 0x000000 });
+  return topMats[c];
+}
+const ladle = new THREE.Group(); scene.add(ladle); ladle.visible = false;
+{
+  const steel = new THREE.MeshStandardMaterial({ color:0xd5dcde, roughness:0.3, metalness:0.7, side:THREE.DoubleSide });
+  const cup = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), steel); ladle.add(cup);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.6, 8), steel);
+  handle.rotation.z = -1.1; handle.position.set(0.75, 0.38, 0); ladle.add(handle);
+}
+const LADLE_Y = 2.55;
+let tops = [], tilt = 0;
+const bv = { x:0, z:0 }, ba = { x:0, z:0 }, bp = { x:0, z:0 };
+function clearTops() { for (const p of tops) scene.remove(p.mesh); tops = []; }
+function hBil(lx, lz) {
+  const fi = clamp((lx + L.R) / cell - 0.5, 0, N - 1.001), fj = clamp((lz + L.R) / cell - 0.5, 0, N - 1.001);
+  const i = Math.floor(fi), j = Math.floor(fj), tx = fi - i, tz = fj - j, c = j * N + i;
+  return (h[c] * (1 - tx) + h[c + 1] * tx) * (1 - tz) + (h[c + N] * (1 - tx) + h[c + N + 1] * tx) * tz;
+}
+function dropTop(def) {
+  const n = def.n[0] + Math.floor(Math.random() * (def.n[1] - def.n[0] + 1));
+  tilt = 1;
+  for (let k = 0; k < n; k++) {
+    const sz = def.size[0] + Math.random() * (def.size[1] - def.size[0]);
+    const color = def.colors[Math.floor(Math.random() * def.colors.length)];
+    const mesh = new THREE.Mesh(def.shape === 'box' ? boxGeo : ballGeo, topMat(color));
+    if (def.shape === 'box') { mesh.scale.set(sz, sz * (0.65 + Math.random() * 0.4), sz * (0.75 + Math.random() * 0.45)); mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3); }
+    else mesh.scale.setScalar(sz);
+    scene.add(mesh);
+    const a = Math.random() * 6.283, r = Math.random() * 0.16;
+    tops.push({ mesh, def, color, r:def.shape === 'box' ? sz * 0.45 : sz, st:'fall',
+      wx:Math.cos(a) * r, wy:LADLE_Y - 0.1 - Math.random() * 0.15, wz:Math.sin(a) * r,
+      vx:(Math.random() - .5) * 0.5, vy:0.3, vz:(Math.random() - .5) * 0.5, lx:0, lz:0, lvx:0, lvz:0 });
+  }
+}
+function fling(p, ox, oz) {
+  p.st = 'fly'; p.wx = bowl.position.x + p.lx; p.wz = bowl.position.z + p.lz; p.wy = FLOOR + hBil(p.lx, p.lz) + p.r * 0.5;
+  p.vx = bv.x + p.lvx + ox * 0.6; p.vz = bv.z + p.lvz + oz * 0.6; p.vy = 0.9;
+}
+function updateTops(dt, frozen) {
+  const g = 9.8;
+  for (const p of tops) {
+    if (p.st === 'fall' || p.st === 'fly') {
+      p.vy -= g * dt; p.wx += p.vx * dt; p.wy += p.vy * dt; p.wz += p.vz * dt;
+      const lx = p.wx - bowl.position.x, lz = p.wz - bowl.position.z, r = Math.hypot(lx, lz);
+      if (p.st === 'fall' && r < L.R - 0.04) {
+        if (p.wy <= FLOOR + hBil(lx, lz) + p.r * 0.5) { p.st = 'rest'; p.lx = lx; p.lz = lz; p.lvx = p.lvz = 0; }
+      } else if (p.st === 'fall' && r < L.R + RIM_W && p.wy <= RIM_TOP + p.r) {
+        p.st = 'fly'; p.vx = lx / (r || 1) * 1.2; p.vz = lz / (r || 1) * 1.2; p.vy = 1.2;
+      }
+      if (p.wy <= p.r * 0.7) { p.st = 'table'; p.wy = p.r * 0.7; }
+      p.mesh.position.set(p.wx, p.wy, p.wz);
+      if (p.st === 'fly') { p.mesh.rotation.x += dt * 8; p.mesh.rotation.z += dt * 6; }
+    } else if (p.st === 'rest') {
+      if (!frozen) {
+        // 冰面坡度 → 重力沿坡面往下拉；盤子加速 → 慣性往反方向推
+        let gx = (hBil(p.lx + cell, p.lz) - hBil(p.lx - cell, p.lz)) / (2 * cell);
+        let gz = (hBil(p.lx, p.lz + cell) - hBil(p.lx, p.lz - cell)) / (2 * cell);
+        let m = Math.hypot(gx, gz); if (m > 1.1) { gx *= 1.1 / m; gz *= 1.1 / m; m = 1.1; } // 配料會陷進冰裡一點，坡度感受較緩
+        const sn = m / Math.sqrt(1 + m * m), cs = 1 / Math.sqrt(1 + m * m);
+        const fx = -ba.x * INERTIA - (m > 0 ? g * sn * gx / m : 0), fz = -ba.z * INERTIA - (m > 0 ? g * sn * gz / m : 0);
+        const fm = Math.hypot(fx, fz), sp = Math.hypot(p.lvx, p.lvz);
+        if (sp < 0.03 && fm <= p.def.mu * g * cs) { p.lvx = p.lvz = 0; }
+        else {
+          const fr = p.def.muk * g * cs, dx = sp > 0.001 ? p.lvx / sp : fx / (fm || 1), dz = sp > 0.001 ? p.lvz / sp : fz / (fm || 1);
+          const nvx = p.lvx + (fx - fr * dx) * dt, nvz = p.lvz + (fz - fr * dz) * dt;
+          if (sp > 0.001 && nvx * p.lvx + nvz * p.lvz < 0) { p.lvx = p.lvz = 0; } else { p.lvx = nvx; p.lvz = nvz; }
+          p.lx += p.lvx * dt; p.lz += p.lvz * dt;
+          if (p.def.shape === 'ball') { p.mesh.rotation.x += p.lvz * dt / p.r; p.mesh.rotation.z -= p.lvx * dt / p.r; }
+        }
+        const r = Math.hypot(p.lx, p.lz);
+        if (r > L.R - 0.06) {
+          const ox = p.lx / r, oz = p.lz / r, out = p.lvx * ox + p.lvz * oz;
+          if (FLOOR + hBil(p.lx, p.lz) + p.r * 0.5 > RIM_TOP - 0.03 || out > 0.45) fling(p, ox, oz);
+          else { p.lx = ox * (L.R - 0.06); p.lz = oz * (L.R - 0.06); p.lvx -= 1.3 * out * ox; p.lvz -= 1.3 * out * oz; }
+        }
+      }
+      if (p.st === 'rest') p.mesh.position.set(bowl.position.x + p.lx, FLOOR + hBil(p.lx, p.lz) + p.r * 0.5, bowl.position.z + p.lz);
+    }
+  }
+  tilt = Math.max(0, tilt - dt * 3); ladle.rotation.z = Math.sin(tilt * Math.PI) * 0.9;
+}
+function topStats() {
+  const on = tops.filter(p => p.st === 'rest'), lost = tops.filter(p => p.st === 'table' || p.st === 'fly').length;
+  const colors = new Set(on.map(p => p.color)), sectors = new Set();
+  for (const p of on) sectors.add(Math.floor(((Math.atan2(p.lz, p.lx) + Math.PI) / (2 * Math.PI)) * 6) % 6);
+  return { n:on.length, lost, colors:colors.size, spread:sectors.size / 6 };
+}
+function topScore(w) {
+  const t = topStats();
+  if (L.top === 'mango') {
+    const amt = t.n < 12 ? t.n / 12 : t.n <= 28 ? 1 : clamp(1 - (t.n - 28) / 20, 0, 1);
+    return { t, v:Math.round(clamp(w * amt - t.lost * 1.5, 0, w)) };
+  }
+  const amt = t.n < 15 ? t.n / 15 : t.n <= 40 ? 1 : clamp(1 - (t.n - 40) / 30, 0, 1);
+  const vr = clamp((t.colors - 1) / 3, 0, 1);
+  const raw = 10 * vr + 8 * amt + 7 * (t.n ? t.spread : 0) - t.lost;
+  return { t, v:Math.round(clamp(raw * w / 25, 0, w)) };
+}
+function topTip(t) {
+  if (L.top === 'mango') {
+    if (t.lost >= 3) return `芒果被甩出去 ${t.lost} 塊：放了芒果之後，盤子要慢慢移動。`;
+    if (t.n < 12) return '芒果太少了，多加幾把才夠豪華！';
+    if (t.n > 28) return '芒果加太多，冰都被蓋住了。';
+    return '芒果放在太陡的地方容易滑下去，盡量放在山頂附近。';
+  }
+  if (t.colors < 4) return '隱藏評分「美觀」：顏色太單調，混搭珍珠、粉圓和彩色湯圓更好看。';
+  if (t.n < 15) return '隱藏評分「美觀」：配料太少，冰看起來空空的。';
+  if (t.n > 40) return '隱藏評分「美觀」：配料太多，把冰都蓋住了。';
+  if (t.spread < 0.7) return '隱藏評分「美觀」：配料擠在同一邊，移動碗讓它們平均散開。';
+  return '隱藏評分「美觀」：有配料掉出碗外，撒的時候對準一點。';
+}
+
+// ---------- 冰山模擬：高度圖 + 安息角 ----------
+let L, LI = 0, cell, area, h, s, mask, kSyrup, kRad, slopeMul, bump, absorb;
+let spillV = 0, emitV = 0, dropV = 0;
+const iceBase = new Float32Array(N * N * 3);
+// 平滑雜訊：讓每一格冰的「黏度」、凹凸、吸醬程度都不一樣
+function noiseField(step) {
+  const G = Math.ceil(N / step) + 2, g = new Float32Array(G * G).map(() => Math.random()), out = new Float32Array(N * N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const fx = i / step, fz = j / step, x0 = Math.floor(fx), z0 = Math.floor(fz);
+    let tx = fx - x0, tz = fz - z0; tx = tx * tx * (3 - 2 * tx); tz = tz * tz * (3 - 2 * tz);
+    const a = g[z0 * G + x0], b = g[z0 * G + x0 + 1], c = g[(z0 + 1) * G + x0], d = g[(z0 + 1) * G + x0 + 1];
+    out[j * N + i] = (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
+  }
+  return out;
+}
+
+function buildLevel(k) {
+  LI = k; L = LEVELS[k];
+  const R = L.R; cell = 2 * R / N; area = cell * cell;
+  h = new Float32Array(N * N); s = new Float32Array(N * N); mask = new Uint8Array(N * N);
+  dropV = L.vol / (ICE_RATE * L.iceTime);
+  if (bowlMesh) { bowl.remove(bowlMesh); bowl.remove(stripe); bowl.remove(ice); bowlMesh.geometry.dispose(); stripe.geometry.dispose(); ice.geometry.dispose(); }
+  // 碗：旋轉成形
+  const prof = [[0, FLOOR], [R, FLOOR], [R + 0.03, FLOOR + WALL * 0.6], [R + 0.06, RIM_TOP], [R + RIM_W, RIM_TOP], [R + RIM_W - 0.01, FLOOR + WALL * 0.5], [R * 0.78, 0.03], [R * 0.62, 0]];
+  bowlMesh = new THREE.Mesh(new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0], p[1])), 56),
+    new THREE.MeshStandardMaterial({ color:0xf6f3ea, roughness:0.3, side:THREE.DoubleSide }));
+  bowl.add(bowlMesh);
+  stripe = new THREE.Mesh(new THREE.TorusGeometry(R + 0.09, 0.022, 8, 64), new THREE.MeshStandardMaterial({ color:0x3567ad, roughness:0.4 }));
+  stripe.rotation.x = Math.PI / 2; stripe.position.y = RIM_TOP - 0.06; bowl.add(stripe);
+  shadow.scale.setScalar(R + 0.55);
+  // 冰的網格
+  const pos = new Float32Array(N * N * 3), col = new Float32Array(N * N * 3), idx = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const c = j * N + i, x = -R + (i + 0.5) * cell, z = -R + (j + 0.5) * cell;
+    mask[c] = Math.hypot(x, z) < R - cell * 0.3 ? 1 : 0;
+    pos[c * 3] = x; pos[c * 3 + 1] = FLOOR - 0.05; pos[c * 3 + 2] = z;
+    const v = 0.98 + Math.random() * 0.14;
+    iceBase[c * 3] = v * 0.93; iceBase[c * 3 + 1] = v * 0.97; iceBase[c * 3 + 2] = v;
+  }
+  const nA = noiseField(7), nB = noiseField(2.5), nC = noiseField(1.5), nD = noiseField(4);
+  slopeMul = new Float32Array(N * N); bump = new Float32Array(N * N); absorb = new Float32Array(N * N);
+  for (let c = 0; c < N * N; c++) {
+    slopeMul[c] = 0.7 + 0.95 * (0.6 * nA[c] + 0.4 * nB[c]);
+    bump[c] = 0.55 * nB[c] + 0.45 * nC[c];
+    absorb[c] = 0.5 + 1.0 * nD[c];
+  }
+  for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) {
+    const a = j * N + i, b = a + 1, d = a + N, e = d + 1;
+    if (mask[a] && mask[b] && mask[d]) idx.push(a, d, b);
+    if (mask[b] && mask[d] && mask[e]) idx.push(b, d, e);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setIndex(idx);
+  ice = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors:true, roughness:0.62, emissive:0x3a4a58 }));
+  bowl.add(ice);
+  // 淋醬筆刷
+  kRad = Math.max(2, Math.round(0.17 / cell)); kSyrup = []; let sum = 0;
+  for (let dj = -kRad; dj <= kRad; dj++) for (let di = -kRad; di <= kRad; di++) {
+    const d2 = (di * di + dj * dj) / (kRad * kRad); if (d2 > 1) continue;
+    const w = Math.exp(-d2 * 2.2); kSyrup.push(di, dj, w); sum += w;
+  }
+  for (let n = 2; n < kSyrup.length; n += 3) kSyrup[n] /= sum;
+  spillV = 0; emitV = 0;
+  bottleMat.color.set(L.sc); syrupSplat.pts.material.uniforms.color.value.set(L.sc);
+}
+
+function cellOf(lx, lz) { return [Math.round((lx + L.R) / cell - 0.5), Math.round((lz + L.R) / cell - 0.5)]; }
+function heightAt(lx, lz) {
+  const [i, j] = cellOf(lx, lz);
+  if (i < 0 || j < 0 || i >= N || j >= N) return 0;
+  return h[j * N + i];
+}
+const DW = new Float32Array(25);
+function deposit(lx, lz, v, sz) {
+  // 大片的冰一次蓋住比較大的範圍，而且權重隨機 → 表面會有一團一團的凸起
+  const [i0, j0] = cellOf(lx, lz), r = sz > 0.13 ? 2 : 1;
+  let tot = 0, k = 0;
+  for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+    const d = Math.hypot(di, dj), w = d > r + 0.3 ? 0 : (r + 1 - d) * (0.4 + Math.random() * 1.2);
+    DW[k++] = w; tot += w;
+  }
+  k = 0;
+  for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+    const w = DW[k++] / tot; if (!w) continue;
+    const i = i0 + di, j = j0 + dj;
+    if (i >= 0 && j >= 0 && i < N && j < N && mask[j * N + i]) h[j * N + i] += w * v / area;
+    else spillV += w * v;
+  }
+}
+let edgeSpill = 0;
+const NB = [1,0, -1,0, 0,1, 0,-1, 1,1, -1,-1, 1,-1, -1,1];
+function relax(passes) {
+  const sl = L.slope * cell, f = 0.14;
+  for (let p = 0; p < passes; p++) {
+    const fwd = p % 2 === 0;
+    for (let jj = 0; jj < N; jj++) {
+      const j = fwd ? jj : N - 1 - jj;
+      for (let ii = 0; ii < N; ii++) {
+        const i = fwd ? ii : N - 1 - ii, c = j * N + i;
+        if (!mask[c]) continue;
+        let hc = h[c];
+        if (hc <= 0) continue;
+        for (let q = 0; q < 8; q++) {
+          const ni = i + NB[q * 2], nj = j + NB[q * 2 + 1], lim = (q < 4 ? sl : sl * 1.4142) * slopeMul[c];
+          const inside = ni >= 0 && nj >= 0 && ni < N && nj < N && mask[nj * N + ni];
+          if (inside) {
+            const n = nj * N + ni, d = hc - h[n] - lim;
+            if (d > 0) { const m = d * f; hc -= m; h[n] += m; }
+          } else {
+            const d = hc - WALL - lim;
+            if (d > 0) { const m = d * f; hc -= m; spillV += m * area; edgeSpill += m * area;
+              if (edgeSpill > dropV * 1.5) { edgeSpill = 0; const x = -L.R + (i + .5) * cell, z = -L.R + (j + .5) * cell, r = Math.hypot(x, z) || 1;
+                iceSplat.add(bowl.position.x + x / r * (L.R + RIM_W + 0.1), bowl.position.z + z / r * (L.R + RIM_W + 0.1)); } }
+          }
+        }
+        h[c] = hc;
+      }
+    }
+  }
+}
+function pourSyrup(lx, lz) {
+  const [i0, j0] = cellOf(lx, lz);
+  for (let n = 0; n < kSyrup.length; n += 3) {
+    const i = i0 + kSyrup[n], j = j0 + kSyrup[n + 1];
+    if (i < 0 || j < 0 || i >= N || j >= N) continue;
+    const c = j * N + i; if (!mask[c]) continue;
+    const w = kSyrup[n + 2] * 1.5;
+    s[c] += w * absorb[c];
+    if (h[c] > 0.02) h[c] = Math.max(0, h[c] - L.melt * w);
+  }
+}
+// 醬汁太多的地方，會順著斜坡往下流成一條一條
+function syrupFlow() {
+  const lim = THR * 1.6;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const c = j * N + i; if (!mask[c] || s[c] <= lim) continue;
+    let best = -1, bh = h[c] - 0.004;
+    for (let q = 0; q < 8; q++) {
+      const ni = i + NB[q * 2], nj = j + NB[q * 2 + 1];
+      if (ni < 0 || nj < 0 || ni >= N || nj >= N) continue;
+      const n = nj * N + ni; if (mask[n] && h[n] < bh) { bh = h[n]; best = n; }
+    }
+    if (best >= 0) { const m = (s[c] - lim) * 0.06; s[c] -= m; s[best] += m; }
+  }
+}
+const sCol = new THREE.Color();
+function updateIceMesh() {
+  const pos = ice.geometry.attributes.position.array, col = ice.geometry.attributes.color.array;
+  sCol.set(L.sc).convertLinearToSRGB();
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const c = j * N + i, hc = h[c];
+    pos[c * 3 + 1] = hc > 0.004 ? FLOOR + hc + (bump[c] - 0.5) * 0.09 * Math.min(1, hc / 0.15) : FLOOR - 0.05;
+    // 凹進去的地方比較暗、偏藍（像冰的陰影）
+    const hl = i > 0 ? h[c - 1] : hc, hr = i < N - 1 ? h[c + 1] : hc, hu = j > 0 ? h[c - N] : hc, hd = j < N - 1 ? h[c + N] : hc;
+    const ao = clamp(((hl + hr + hu + hd) / 4 - hc) * 5 + (0.5 - bump[c]) * 0.22, -0.08, 0.3);
+    let r = iceBase[c * 3] * (1 - ao * 0.6), g = iceBase[c * 3 + 1] * (1 - ao * 0.4), b = iceBase[c * 3 + 2] * (1 - ao * 0.12);
+    if (s[c] > 0) {
+      const t = Math.min(1, s[c] / THR) * (0.6 + 0.4 * bump[c]) * 0.92;
+      const dark = s[c] > 2 * THR ? Math.min(0.3, (s[c] - 2 * THR) * 0.4) : 0;
+      // 醬汁像染料一樣滲進冰裡：用乘法染色，在 sRGB 空間混合才不會偏粉紅
+      const k = 1 - dark;
+      r *= Math.pow(1 + (sCol.r - 1) * t, 2.2) * k; g *= Math.pow(1 + (sCol.g - 1) * t, 2.2) * k; b *= Math.pow(1 + (sCol.b - 1) * t, 2.2) * k;
+    }
+    col[c * 3] = r; col[c * 3 + 1] = g; col[c * 3 + 2] = b;
+  }
+  ice.geometry.attributes.position.needsUpdate = true;
+  ice.geometry.attributes.color.needsUpdate = true;
+  ice.geometry.computeVertexNormals();
+}
+
+function stats() {
+  let peak = 0, sv = 0, cx = 0, cz = 0, iceCells = 0, covered = 0;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const c = j * N + i; if (!mask[c]) continue;
+    const v = h[c]; if (v > peak) peak = v;
+    const x = -L.R + (i + .5) * cell, z = -L.R + (j + .5) * cell;
+    sv += v; cx += v * x; cz += v * z;
+    if (v > 0.05) { iceCells++; if (s[c] >= THR) covered++; }
+  }
+  let px = 0, pz = 0, pn = 0;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const c = j * N + i; if (mask[c] && h[c] >= peak * 0.93 && peak > 0) { px += -L.R + (i + .5) * cell; pz += -L.R + (j + .5) * cell; pn++; }
+  }
+  return { peak, off:sv > 0 ? Math.hypot(cx / sv, cz / sv) : 0, poff:pn ? Math.hypot(px / pn, pz / pn) : 0,
+    cov:iceCells ? covered / iceCells : 0, spill:emitV > 0 ? spillV / emitV : 0 };
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function score() {
+  const st = stats();
+  const W = L.top ? { h:30, sh:15, sp:15, c:15, t:25 } : { h:40, sh:20, sp:20, c:20, t:0 };
+  const hS = Math.round(W.h * clamp(st.peak / L.target, 0, 1));
+  const shS = Math.round(W.sh * clamp(1 - (st.off + st.poff) / 2 / (0.4 * L.R), 0, 1));
+  const spS = Math.round(W.sp * clamp(1 - st.spill / 0.35, 0, 1));
+  const cS = Math.round(W.c * clamp(st.cov / 0.85, 0, 1));
+  const ts = L.top ? topScore(W.t) : { v:0, t:null };
+  return { st, W, hS, shS, spS, cS, tS:ts.v, top:ts.t, total:hS + shS + spS + cS + ts.v, melted:peakIce - st.peak };
+}
+
+// ---------- 輸入 ----------
+const tgt = { x:0, z:0 };
+let drag = null, pressing = false;
+const keys = new Set();
+const playing = () => ['ice', 'syrup', 'count', 'swap', 'swap2', 'topping'].includes(state);
+function moveBy(dx, dz) { tgt.x = clamp(tgt.x + dx, -2.7, 2.7); tgt.z = clamp(tgt.z + dz, -1.5, 1.8); }
+canvas.addEventListener('pointerdown', e => {
+  if (!playing()) return;
+  drag = { x:e.clientX, y:e.clientY, id:e.pointerId }; pressing = true;
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+});
+canvas.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const k = 5.2 / Math.min(innerWidth, 720);
+  moveBy((e.clientX - drag.x) * k, (e.clientY - drag.y) * k * 1.3);
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+const up = e => { if (drag && e.pointerId === drag.id) { drag = null; pressing = false; } };
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+addEventListener('keydown', e => { keys.add(e.key); if (e.key === ' ' || e.key.startsWith('Arrow')) e.preventDefault(); });
+addEventListener('keyup', e => keys.delete(e.key));
+addEventListener('blur', () => { keys.clear(); drag = null; pressing = false; });
+
+// ---------- 遊戲流程 ----------
+let state = 'menu', t = 0, st = 0, peakIce = 0, wob = 0;
+const emitter = { x:0, z:0 };
+function emitterAt(time) {
+  const a = L.amp * Math.min(1, time / 2.5), w = L.speed;
+  let x = 0.65 * Math.sin(time * w) + 0.35 * Math.sin(time * w * 2.3 + 1);
+  let z = 0.55 * Math.sin(time * w * 1.37 + 2);
+  if (L.jerk) { x += 0.4 * L.jerk * Math.tanh(3 * Math.sin(time * 0.95 + 0.5)); z += 0.25 * L.jerk * Math.tanh(3 * Math.sin(time * 0.7 + 2)); }
+  return { x:clamp(x * a, -2.2, 2.2), z:clamp(z * a, -1.2, 1.4) };
+}
+function show(id, on) { $(id).hidden = !on; }
+function setHint(tx) { $('hintTx').textContent = tx; }
+function banner(tx) { $('banner').textContent = tx; }
+
+function startLevel(k) {
+  resView = false; resize();
+  dispatchEvent(new CustomEvent('ykw:start', { detail:{ level:k } }));
+  buildLevel(k);
+  clearParticles(); iceSplat.clear(); syrupSplat.clear(); clearTops(); ladle.visible = false; document.body.classList.remove('topping'); show('tops', false);
+  tgt.x = tgt.z = 0; bowl.position.set(0, 0, 0);
+  shaver.visible = true; shaver.position.set(0, SHAVER_Y, 0);
+  bottle.visible = false; pMat.uniforms.color.value.set(0xf4f8ff); pMat.uniforms.irr.value = 1; ring.visible = true;
+  peakIce = 0; t = 0; st = 3.2; state = 'count';
+  $('lvname').textContent = L.name; $('timer').textContent = L.iceTime;
+  show('menu', false); show('result', false); show('top', true); show('meter', true); show('meterLbl', true); show('hint', true);
+  show('cov', false); show('spill', true); show('done', false);
+  setHint('拖曳畫面移動碗，接住落下的剉冰');
+  updateIceMesh();
+}
+function toSyrup() {
+  state = 'syrup'; t = 0; clearParticles();
+  shaver.visible = false; bottle.visible = true; bottle.position.set(0, BOTTLE_Y + 1.5, 0);
+  pMat.uniforms.color.value.set(L.sc); pMat.uniforms.irr.value = 0; ring.position.set(0, 0.006, 0);
+  show('cov', true); show('done', true); $('done').textContent = '完成淋醬'; banner('');
+  setHint(LI === 2 ? '按住拖曳淋醬．黑糖蜜會融冰，別淋太多！' : '按住拖曳＝淋醬，放開＝停止。把冰山淋滿！');
+  $('timer').textContent = L.syrupTime;
+}
+function finish() {
+  if (state === 'syrup' && L.top) { state = 'swap2'; st = 0; pressing = false; show('done', false); banner(L.top === 'mango' ? '加芒果！' : '撒配料！'); return; }
+  if (state !== 'syrup' && state !== 'topping') return;
+  state = 'end'; st = 0; pressing = false; drag = null;
+  show('done', false); show('tops', false); document.body.classList.remove('topping'); banner('完成！'); tgt.x = 0; tgt.z = -0.3;
+}
+function toTopping() {
+  state = 'topping'; t = 0; bottle.visible = false; ladle.visible = true; ladle.position.set(0, LADLE_Y, 0); banner('');
+  const defs = TOPS[L.top];
+  $('tops').innerHTML = defs.map((d, k) => `<button class="btn" data-k="${k}" style="--c:${d.colors[0]}"><span class="dot"></span>${d.label}</button>`).join('');
+  show('tops', true); document.body.classList.add('topping'); show('done', true); $('done').textContent = '完成';
+  setHint(L.top === 'mango' ? '點「加芒果」放料．盤子動太快會甩出去！' : '點按鈕撒配料，拖曳碗決定位置');
+  $('timer').textContent = L.topTime;
+}
+$('tops').addEventListener('click', e => { const b = e.target.closest('button'); if (b && state === 'topping') dropTop(TOPS[L.top][+b.dataset.k]); });
+const TIPS = {
+  melt:'醬淋太多，把冰山融掉了！淋滿一層就收手。',
+  h:'冰山不夠高：碗要一直跟著刨冰機，讓冰落在同一點。',
+  sh:'冰山歪了：讓冰落在碗的正中央，堆出來才會圓。',
+  sp:'灑出太多：碗口太靠邊時，冰會從邊緣滑出去。',
+  c:'醬沒淋滿：按住後慢慢畫圈，讓每一面都淋到。',
+};
+function showResult() {
+  const r = score(); state = 'result';
+  const stars = r.total >= 85 ? 3 : r.total >= 65 ? 2 : r.total >= 40 ? 1 : 0;
+  $('stars').innerHTML = '★'.repeat(stars) + '<i>' + '★'.repeat(3 - stars) + '</i>';
+  $('total').innerHTML = r.total + '<small> 分</small>';
+  $('rname').textContent = L.name + '．' + L.tag;
+  const rows = [['冰山高度', r.hS, r.W.h], ['形狀置中', r.shS, r.W.sh], ['沒有灑出', r.spS, r.W.sp], ['淋醬均勻', r.cS, r.W.c]];
+  if (L.top) rows.push([L.top === 'mango' ? '芒果配料' : '美觀（隱藏）', r.tS, r.W.t]);
+  $('rows').innerHTML = rows.map(([n, v, m]) => `<div class="row"><span>${n}</span><div class="bar"><b style="width:${v / m * 100}%"></b></div><span>${v}/${m}</span></div>`).join('');
+  let tip;
+  const lack = [['h', 1 - r.hS / r.W.h], ['sh', 1 - r.shS / r.W.sh], ['sp', 1 - r.spS / r.W.sp], ['c', 1 - r.cS / r.W.c]];
+  if (L.top) lack.push(['t', 1 - r.tS / r.W.t]);
+  lack.sort((a, b) => b[1] - a[1]);
+  if (r.melted > L.target * 0.12 && r.hS < r.W.h * 0.88 && lack[0][0] !== 't') tip = TIPS.melt;
+  else if (lack[0][1] < 0.12) tip = LI < 2 ? '完美！挑戰下一種冰吧。' : '黑糖剉冰也難不倒你，你就是永和剉冰王！';
+  else tip = lack[0][0] === 't' ? topTip(r.top) : TIPS[lack[0][0]];
+  $('tip').textContent = tip;
+  $('next').hidden = LI >= LEVELS.length - 1;
+  show('top', false); show('meter', false); show('meterLbl', false); show('hint', false); banner('');
+  show('result', true); resView = true; resize();
+  window.__result = r;
+  dispatchEvent(new CustomEvent('ykw:result', { detail:{ level:LI, score:r.total } }));
+}
+function toMenu() {
+  resView = false; resize();
+  state = 'menu'; show('result', false); show('menu', true);
+  show('top', false); show('meter', false); show('meterLbl', false); show('hint', false); show('done', false); show('tops', false); document.body.classList.remove('topping'); banner('');
+}
+
+$('lv').innerHTML = LEVELS.map((l, k) => `<button class="lvbtn" data-k="${k}" style="--c:${l.sc}"><span class="sw"></span><strong>${l.name}</strong><span class="tag">${l.tag}</span><small>${l.desc}</small></button>`).join('');
+$('lv').addEventListener('click', e => { const b = e.target.closest('.lvbtn'); if (b) startLevel(+b.dataset.k); });
+$('again').addEventListener('click', () => startLevel(LI));
+$('next').addEventListener('click', () => startLevel(Math.min(LI + 1, LEVELS.length - 1)));
+$('back').addEventListener('click', toMenu);
+$('done').addEventListener('click', finish);
+$('foot').textContent = '選一種冰開始．一局約 40～55 秒';
+
+// ---------- 主迴圈 ----------
+let last = performance.now(), acc = 0;
+function update(dt) {
+  // 移動碗
+  if (AUTO && (state === 'ice')) { const e = emitterAt(Math.max(0, t - 0.7)); tgt.x = e.x; tgt.z = e.z; }
+  if (AUTO && state === 'syrup') {
+    const a = t * 5.5, rr = L.R * 0.85 * clamp(t / 6.5, 0, 1);
+    tgt.x = Math.cos(a) * rr; tgt.z = Math.sin(a) * rr; pressing = t < 6.5;
+    if (t > 7) finish();
+  }
+  if (AUTO && state === 'topping' && !window.__manualTop) {
+    const a = t * 0.9, rr = L.R * 0.3; tgt.x = Math.cos(a) * rr; tgt.z = Math.sin(a) * rr;
+    const defs = TOPS[L.top], slot = Math.floor(t / 0.75);
+    if (slot !== update.lastSlot && t < 6.5) { update.lastSlot = slot; dropTop(defs[slot % defs.length]); }
+    if (t > 8.5) finish();
+  }
+  const kv = 3.2 * dt;
+  if (keys.has('ArrowLeft') || keys.has('a')) moveBy(-kv, 0);
+  if (keys.has('ArrowRight') || keys.has('d')) moveBy(kv, 0);
+  if (keys.has('ArrowUp') || keys.has('w')) moveBy(0, -kv);
+  if (keys.has('ArrowDown') || keys.has('s')) moveBy(0, kv);
+  const kp = Math.min(1, dt * 16);
+  bowl.position.x += (tgt.x - bowl.position.x) * kp;
+  bowl.position.z += (tgt.z - bowl.position.z) * kp;
+  if (dt > 0) { // 盤子的速度與加速度（平滑後），給配料的慣性用
+    const vx = (bowl.position.x - bp.x) / dt, vz = (bowl.position.z - bp.z) / dt, sm = Math.min(1, dt / 0.06);
+    ba.x += ((vx - bv.x) / dt - ba.x) * sm; ba.z += ((vz - bv.z) / dt - ba.z) * sm;
+    bv.x = vx; bv.z = vz; bp.x = bowl.position.x; bp.z = bowl.position.z;
+    if (state === 'topping') window.__maxA = Math.max(window.__maxA || 0, Math.hypot(ba.x, ba.z));
+  }
+
+  if (state === 'count') {
+    st -= dt; banner(st > 2.2 ? '3' : st > 1.2 ? '2' : st > 0.2 ? '1' : '開始！');
+    if (st <= 0) { state = 'ice'; t = 0; banner(''); }
+  } else if (state === 'ice') {
+    t += dt;
+    const e = emitterAt(t); emitter.x = e.x; emitter.z = e.z;
+    shaver.position.set(e.x, SHAVER_Y, e.z); ring.position.set(e.x, 0.006, e.z);
+    shaver.userData.wheel.rotation.x += dt * 9;
+    acc += ICE_RATE * dt;
+    while (acc >= 1) {
+      acc -= 1;
+      if (Math.random() < 0.025) { // 偶爾整團掉下來
+        const a = Math.random() * 6.283, r = Math.random() * 0.08, cx = e.x + Math.cos(a) * r, cz = e.z + Math.sin(a) * r, vx = (Math.random() - .5) * .3, vz = (Math.random() - .5) * .3;
+        for (let k = 0; k < 6; k++) { const sz = 0.08 + Math.random() * 0.06, v = dropV * sz * sz / MEAN_S2;
+          if (spawn(cx + (Math.random() - .5) * .1, ICE_SPAWN_Y - Math.random() * .12, cz + (Math.random() - .5) * .1, vx, -0.5, vz, sz, v)) emitV += v; }
+        acc -= 5; continue;
+      }
+      const sz = sampleSize(), v = dropV * sz * sz / MEAN_S2, a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 0.12, sp = 0.15 + sz * 2.2;
+      if (spawn(e.x + Math.cos(a) * r, ICE_SPAWN_Y - Math.random() * 0.1, e.z + Math.sin(a) * r, (Math.random() - .5) * sp, -0.35 - Math.random() * 0.5, (Math.random() - .5) * sp, sz, v)) emitV += v;
+    }
+    $('timer').textContent = Math.max(0, Math.ceil(L.iceTime - t));
+    if (t >= L.iceTime) { state = 'swap'; st = 0; banner('換淋醬！'); }
+  } else if (state === 'swap') {
+    st += dt; shaver.position.y += dt * 5;
+    if (st > 1.4) { peakIce = stats().peak; toSyrup(); }
+  } else if (state === 'syrup') {
+    t += dt;
+    bottle.position.y += (BOTTLE_Y - bottle.position.y) * Math.min(1, dt * 8);
+    wob = pressing ? Math.sin(t * 30) * 0.03 : 0; bottle.scale.set(1 + wob, 1, 1 + wob);
+    if (pressing && Math.abs(bottle.position.y - BOTTLE_Y) < 0.2) {
+      acc += SYRUP_RATE * dt;
+      while (acc >= 1) { acc -= 1; spawn((Math.random() - .5) * .06, SYRUP_SPAWN_Y, (Math.random() - .5) * .06, 0, -0.8, 0, 0.04, 0); }
+    }
+    $('timer').textContent = Math.max(0, Math.ceil(L.syrupTime - t));
+    if (t >= L.syrupTime) finish();
+  } else if (state === 'swap2') {
+    st += dt; bottle.position.y += dt * 4;
+    if (st > 1.2) toTopping();
+  } else if (state === 'topping') {
+    t += dt;
+    $('timer').textContent = Math.max(0, Math.ceil(L.topTime - t));
+    const ts = topStats();
+    $('cov').textContent = L.top === 'mango' ? `芒果 ${ts.n} 塊．甩出 ${ts.lost}` : `配料 ${ts.n} 顆`;
+    if (t >= L.topTime) finish();
+  } else if (state === 'end') {
+    st += dt; bottle.position.y += dt * 3; ladle.position.y += dt * 4;
+    if (st > 1.4) { bottle.visible = false; ladle.visible = false; showResult(); }
+  }
+
+  // 粒子
+  const iceMode = state === 'ice' || state === 'swap';
+  for (let i = 0; i < MAXP; i++) {
+    if (!P.on[i]) { pPos[i * 3 + 1] = -50; pSize[i] = 0; continue; }
+    P.vy[i] -= 9.8 * dt;
+    P.x[i] += P.vx[i] * dt; P.y[i] += P.vy[i] * dt; P.z[i] += P.vz[i] * dt;
+    const lx = P.x[i] - bowl.position.x, lz = P.z[i] - bowl.position.z, r = Math.hypot(lx, lz);
+    let hit = false;
+    if (r < L.R - 0.02) {
+      if (P.y[i] <= FLOOR + heightAt(lx, lz)) { hit = true; if (iceMode) deposit(lx, lz, P.v[i], P.sz[i]); else pourSyrup(lx, lz); }
+    } else if (r < L.R + RIM_W) {
+      if (P.y[i] <= RIM_TOP) { hit = true; const o = (L.R + RIM_W + 0.12) / (r || 1);
+        if (iceMode) { spillV += P.v[i]; iceSplat.add(bowl.position.x + lx * o, bowl.position.z + lz * o); } else syrupSplat.add(bowl.position.x + lx * o, bowl.position.z + lz * o); }
+    } else if (P.y[i] <= 0.02) {
+      hit = true; if (iceMode) { spillV += P.v[i]; iceSplat.add(P.x[i], P.z[i]); } else syrupSplat.add(P.x[i], P.z[i]);
+    }
+    if (hit) { P.on[i] = 0; pPos[i * 3 + 1] = -50; continue; }
+    pPos[i * 3] = P.x[i]; pPos[i * 3 + 1] = P.y[i]; pPos[i * 3 + 2] = P.z[i];
+  }
+  pGeo.attributes.position.needsUpdate = true; pGeo.attributes.size.needsUpdate = true;
+
+  if (state !== 'menu' && state !== 'result' && L) {
+    relax(6); if (state === 'syrup' || state === 'swap2' || state === 'topping' || state === 'end') syrupFlow(); updateIceMesh();
+    if (tops.length) updateTops(dt, state !== 'topping');
+    const sv = stats();
+    $('fill').style.height = clamp(sv.peak / (L.target * 1.25), 0, 1) * 100 + '%';
+    $('spill').textContent = '灑出 ' + Math.round(sv.spill * 100) + '%';
+    if (state !== 'topping') $('cov').textContent = '淋醬 ' + Math.round(sv.cov * 100) + '%';
+  }
+}
+function frame(now) {
+  const dt = Math.min(0.033, Math.max(0, (now - last) / 1000)); last = now;
+  update(dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+// 選單背景：先放一碗示範冰
+buildLevel(0);
+for (let k = 0; k < 900; k++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 0.1; deposit(Math.cos(a) * r, Math.sin(a) * r, dropV * 1.3, sampleSize()); if (k % 10 === 0) relax(6); }
+relax(60); for (let k = 0; k < 60; k++) { const a = k * 0.7, r = 0.8 * k / 40; pourSyrup(Math.cos(a) * r, Math.sin(a) * r); }
+updateIceMesh(); shaver.position.set(0, SHAVER_Y, 0);
+requestAnimationFrame(frame);
+window.__game = { camera, scene, tgt, startLevel, get state() { return state; }, stats:() => stats() };
+if (Q.has('level')) startLevel(clamp(+Q.get('level') || 0, 0, 2));
+}
+</script>
+<script type="module">
+// ============================================================
+//  永和剉冰王・今日排行榜（Firebase 匿名登入 + Realtime Database）
+//  firebase-config.js 沒填或連不上時，遊戲照常可玩，只是不顯示排行榜
+// ============================================================
+{
+const $ = id => document.getElementById(id);
+const NAMES = ['煉乳牛奶冰', '芒果冰', '黑糖剉冰'];
+const NICK_KEY = 'ykw.nick', PEND_KEY = 'ykw.pending';
+const BAD = ['幹', '靠北', '操你', '屎', '白癡', '白痴', '智障', '雞掰', 'fuck', 'shit', 'bitch'];
+const SDK = 'https://www.gstatic.com/firebasejs/12.0.0/';
+let Q; try { Q = new URLSearchParams(location.search); } catch (e) { Q = new URLSearchParams(); }
+const BOARD = Q.has('board') || location.hash === '#board';
+const ls = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+};
+let api = null, db = null, uid = null, offset = 0, ready = false, last = null, boardLv = 0, unsubs = [];
+const today = () => Math.floor((Date.now() + offset + 28800000) / 86400000);   // 台灣時間的「第幾天」
+function cleanNick(s) {
+  s = (s || '').replace(/[\s<>&"'`]/g, '').slice(0, 8);
+  if (!s) return '';
+  const low = s.toLowerCase();
+  return BAD.some(b => low.includes(b)) ? null : s;
+}
+
+// ---------- 測試用的假資料庫（網址加 ?mockdb） ----------
+function mockApi() {
+  const data = {}, subs = [];
+  const at = p => p.split('/').filter(Boolean).reduce((o, k) => (o && o[k] !== undefined ? o[k] : null), data);
+  const put = (p, v) => { const ks = p.split('/').filter(Boolean); let o = data; ks.slice(0, -1).forEach(k => { o = o[k] = o[k] || {}; }); o[ks[ks.length - 1]] = v; subs.forEach(f => f()); };
+  const snap = (v, key) => ({ key, val:() => v, forEach(f) { if (v) Object.keys(v).forEach(k => f(snap(v[k], k))); } });
+  const fill = v => JSON.parse(JSON.stringify(v, (k, x) => (x && x.__ts ? Date.now() : x)));
+  for (let i = 0; i < 7; i++) put(`scores/${i % 3}/demo${i}`, { nick:['小明', '阿華', '冰冰', 'Kevin', '永和人', '小芳', '剉冰魂'][i], score:95 - i * 7, day:Math.floor((Date.now() + 28800000) / 86400000), ts:i });
+  return {
+    ref:(d, p) => ({ p }), serverTimestamp:() => ({ __ts:1 }),
+    set:async (r, v) => put(r.p, fill(v)), get:async r => snap(at(r.p), r.p),
+    query:(r, ...m) => ({ p:r.p, m }), orderByChild:k => ({ k }), equalTo:v => ({ v }),
+    onValue(q, cb) {
+      const run = () => { const all = at(q.p) || {}, eq = q.m && q.m[1] ? q.m[1].v : undefined, out = {};
+        for (const k in all) if (eq === undefined || all[k].day === eq) out[k] = all[k]; cb(snap(q.m ? out : at(q.p), q.p)); };
+      subs.push(run); run(); return () => subs.splice(subs.indexOf(run), 1);
+    },
+  };
+}
+
+async function init() {
+  try {
+    if (Q.has('mockdb')) { api = mockApi(); uid = 'me'; }
+    else {
+      const cfg = (await import('./firebase-config.js')).firebaseConfig;
+      if (!cfg || !cfg.apiKey || !cfg.databaseURL) throw new Error('firebase-config.js 尚未填寫');
+      const [A, U, D] = await Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js'), import(SDK + 'firebase-database.js')]);
+      const app = A.initializeApp(cfg);
+      db = D.getDatabase(app); api = D;
+      uid = (await U.signInAnonymously(U.getAuth(app))).user.uid;
+      D.onValue(D.ref(db, '.info/serverTimeOffset'), s => { offset = s.val() || 0; });
+    }
+    ready = true;
+    $('boardBtn').hidden = false;
+    flushPending();
+    if (last) renderLb();
+    if (BOARD) openBoard(0);
+  } catch (e) {
+    console.warn('排行榜停用：', e);
+    if (BOARD) { $('board').hidden = false; $('blist').replaceChildren(li('排行榜尚未設定或無法連線', 'empty')); }
+  }
+}
+
+// ---------- 遊戲事件 ----------
+addEventListener('ykw:start', e => {
+  last = null;
+  if (ready) api.set(api.ref(db, 'sessions/' + uid), { level:String(e.detail.level), start:api.serverTimestamp() }).catch(() => {});
+});
+addEventListener('ykw:result', e => { last = { level:e.detail.level, score:e.detail.score }; renderLb(); });
+
+function li(text, cls) { const el = document.createElement('li'); el.textContent = text; if (cls) el.className = cls; return el; }
+function msg(text, withBoard) {
+  const box = $('lb'); box.hidden = false;
+  const p = document.createElement('p'); p.className = 'lbmsg'; p.textContent = text;
+  const row = document.createElement('div'); row.className = 'lbrow center';
+  if (withBoard) { const b = document.createElement('button'); b.className = 'link'; b.textContent = '查看今日排行榜'; b.onclick = () => openBoard(last.level); row.append(b); }
+  const c = document.createElement('button'); c.className = 'link'; c.textContent = '改暱稱'; c.onclick = () => showForm(); row.append(c);
+  box.replaceChildren(p, row);
+}
+function showForm(err) {
+  const box = $('lb'); box.hidden = false;
+  const p = document.createElement('p'); p.className = 'lbmsg'; p.textContent = err || '輸入暱稱，登上今日排行榜！';
+  const form = document.createElement('form'); form.className = 'lbrow';
+  const inp = document.createElement('input'); inp.maxLength = 8; inp.placeholder = '暱稱（最多 8 字）'; inp.value = ls.get(NICK_KEY) || ''; inp.setAttribute('aria-label', '暱稱');
+  const b = document.createElement('button'); b.className = 'btn main'; b.textContent = '登錄';
+  form.append(inp, b);
+  form.onsubmit = ev => {
+    ev.preventDefault();
+    const n = cleanNick(inp.value);
+    if (n === null) return showForm('這個暱稱不能使用，換一個吧');
+    if (!n) return showForm('請先輸入暱稱');
+    ls.set(NICK_KEY, n); submit();
+  };
+  box.replaceChildren(p, form);
+}
+function renderLb() {
+  if (!ready || !last) { $('lb').hidden = true; return; }
+  if (!ls.get(NICK_KEY)) showForm(); else submit();
+}
+async function rankOf(level, day) {
+  const s = await api.get(api.query(api.ref(db, 'scores/' + level), api.orderByChild('day'), api.equalTo(day)));
+  const arr = []; s.forEach(c => { arr.push({ uid:c.key, ...c.val() }); });
+  arr.sort((a, b) => b.score - a.score || a.ts - b.ts);
+  return arr.findIndex(x => x.uid === uid) + 1;
+}
+async function submit() {
+  const { level, score } = last, nick = ls.get(NICK_KEY), day = today();
+  msg('分數登錄中…');
+  try {
+    const r = api.ref(db, `scores/${level}/${uid}`), old = (await api.get(r)).val();
+    if (old && old.day === day && old.score >= score) {
+      const rk = await rankOf(level, day);
+      return msg(`${nick} 今日最佳 ${old.score} 分（第 ${rk} 名），這次沒有超過`, true);
+    }
+    await api.set(r, { nick, score, day, ts:api.serverTimestamp() });
+    const rk = await rankOf(level, day);
+    msg(`${nick} 登上今日排行榜：${NAMES[level]}第 ${rk} 名！`, true);
+  } catch (e) {
+    console.warn(e);
+    ls.set(PEND_KEY, JSON.stringify({ level, score, nick, day }));
+    msg('網路不穩，分數已先存在手機，下次連線會自動補登。', false);
+  }
+}
+async function flushPending() {
+  let p; try { p = JSON.parse(ls.get(PEND_KEY) || 'null'); } catch (e) { p = null; }
+  if (!p) return;
+  if (p.day !== today()) return ls.del(PEND_KEY);
+  try {
+    const r = api.ref(db, `scores/${p.level}/${uid}`), old = (await api.get(r)).val();
+    if (!old || old.day < p.day || old.score < p.score) await api.set(r, { nick:p.nick, score:p.score, day:p.day, ts:api.serverTimestamp() });
+    ls.del(PEND_KEY);
+  } catch (e) {}
+}
+
+// ---------- 排行榜畫面（即時更新） ----------
+function listen(level, ol, limit) {
+  const q = api.query(api.ref(db, 'scores/' + level), api.orderByChild('day'), api.equalTo(today()));
+  return api.onValue(q, s => {
+    const arr = []; s.forEach(c => { arr.push({ uid:c.key, ...c.val() }); });
+    arr.sort((a, b) => b.score - a.score || a.ts - b.ts);
+    if (!arr.length) return ol.replaceChildren(li('今天還沒有人上榜，快來搶第一！', 'empty'));
+    ol.replaceChildren(...arr.slice(0, limit).map((x, i) => {
+      const el = document.createElement('li'); if (x.uid === uid) el.className = 'me';
+      const a = document.createElement('b'); a.textContent = i + 1;
+      const n = document.createElement('span'); n.textContent = x.nick;
+      const sc = document.createElement('span'); sc.textContent = x.score + ' 分';
+      el.append(a, n, sc); return el;
+    }));
+  });
+}
+function stopAll() { unsubs.forEach(f => { try { f(); } catch (e) {} }); unsubs = []; }
+function openBoard(level) {
+  if (!ready) return;
+  boardLv = level; stopAll(); $('board').hidden = false;
+  if (BOARD) {
+    document.body.classList.add('boardmode');
+    $('btabs').hidden = true; $('bclose').hidden = true; $('blist').hidden = true;
+    const g = $('bgrid'); g.hidden = false;
+    g.replaceChildren(...NAMES.map((nm, k) => {
+      const col = document.createElement('section'); const h = document.createElement('h3'); h.textContent = nm;
+      const ol = document.createElement('ol'); ol.className = 'rank'; col.append(h, ol); unsubs.push(listen(k, ol, 10)); return col;
+    }));
+    return;
+  }
+  $('btabs').replaceChildren(...NAMES.map((nm, k) => {
+    const b = document.createElement('button'); b.textContent = nm; b.setAttribute('aria-pressed', k === level);
+    b.onclick = () => openBoard(k); return b;
+  }));
+  unsubs.push(listen(level, $('blist'), 10));
+}
+let shownDay = today();
+setInterval(() => { if (ready && today() !== shownDay) { shownDay = today(); if (!$('board').hidden) openBoard(boardLv); } }, 60000);
+$('bclose').onclick = () => { stopAll(); $('board').hidden = true; };
+$('boardBtn').onclick = () => openBoard(0);
+if (BOARD) { $('menu').hidden = true; }
+init();
+}
+</script>
+</body>
+</html>
